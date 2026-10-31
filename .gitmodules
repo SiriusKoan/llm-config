@@ -1,55 +1,72 @@
 [submodule "superpowers"]
 	path = superpowers
 	url = https://github.com/obra/superpowers.git
+	shallow = true
 [submodule "academic-research-skills"]
 	path = academic-research-skills
 	url = https://github.com/Imbad0202/academic-research-skills.git
+	shallow = true
 [submodule "everything-claude-code"]
 	path = everything-claude-code
 	url = https://github.com/affaan-m/everything-claude-code.git
+	shallow = true
 [submodule "caveman"]
 	path = caveman
 	url = https://github.com/juliusbrussee/caveman
+	shallow = true
 [submodule "andrej-karpathy-skills"]
 	path = andrej-karpathy-skills
 	url = https://github.com/multica-ai/andrej-karpathy-skills.git
+	shallow = true
 [submodule "mattpocock-skills"]
 	path = mattpocock-skills
 	url = https://github.com/mattpocock/skills.git
+	shallow = true
 [submodule "context-engineering-kit"]
 	path = context-engineering-kit
 	url = https://github.com/NeoLabHQ/context-engineering-kit.git
-	branch = master
+	shallow = true
 [submodule "i-have-adhd"]
 	path = i-have-adhd
 	url = https://github.com/ayghri/i-have-adhd
+	shallow = true
 [submodule "ponytail"]
 	path = ponytail
 	url = https://github.com/DietrichGebert/ponytail.git
+	shallow = true
 [submodule "book-to-skill"]
 	path = book-to-skill
 	url = https://github.com/virgiliojr94/book-to-skill
+	shallow = true
 [submodule "localization-tw"]
 	path = localization-tw
 	url = https://github.com/Qmo37/localization-tw.git
+	shallow = true
 [submodule "book-skills"]
 	path = book-skills
 	url = https://github.com/SiriusKoan/book-skills.git
+	shallow = true
 [submodule "archify"]
 	path = archify
 	url = https://github.com/tt-a1i/archify
+	shallow = true
 [submodule "hallmark"]
 	path = hallmark
 	url = https://github.com/Nutlope/hallmark.git
+	shallow = true
 [submodule "figures4papers"]
 	path = figures4papers
 	url = https://github.com/ChenLiu-1996/figures4papers
+	shallow = true
 [submodule "taste-skill"]
 	path = taste-skill
 	url = https://github.com/leonxlnx/taste-skill.git
+	shallow = true
 [submodule "emilkowalski-skills"]
 	path = emilkowalski-skills
 	url = https://github.com/emilkowalski/skills.git
+	shallow = true
 [submodule "academic-writing-skills"]
 	path = academic-writing-skills
 	url = https://github.com/WenyuChiou/academic-writing-skills.git
+	shallow = true
