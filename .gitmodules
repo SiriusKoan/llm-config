@@ -44,3 +44,9 @@
 [submodule "figures4papers"]
 	path = figures4papers
 	url = https://github.com/ChenLiu-1996/figures4papers
+[submodule "taste-skill"]
+	path = taste-skill
+	url = https://github.com/leonxlnx/taste-skill.git
+[submodule "emilkowalski-skills"]
+	path = emilkowalski-skills
+	url = https://github.com/emilkowalski/skills.git

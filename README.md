@@ -18,6 +18,8 @@ Submodules, plus one directory of hand-written skills:
 - `superpowers`
 - `archify`
 - `hallmark`
+- `taste-skill`
+- `emilkowalski-skills`
 - `personal-skills` — not a submodule; own skills live here
 
 ## Setup

@@ -48,6 +48,8 @@ SOURCE_ROOTS = {
     "i-have-adhd": "i-have-adhd/skills/i-have-adhd",
     "archify": "archify",
     "hallmark": "hallmark/skills",
+    "taste-skill": "taste-skill/skills",
+    "emilkowalski-skills": "emilkowalski-skills/skills",
 }
 
 NESTED_SOURCES = {
