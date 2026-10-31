@@ -40,6 +40,7 @@ SOURCE_ROOTS = {
     "caveman": "caveman/skills",
     "andrej-karpathy-skills": "andrej-karpathy-skills/skills",
     "academic-research-skills": "academic-research-skills",
+    "academic-writing-skills": "academic-writing-skills/skills",
     "mattpocock-skills": "mattpocock-skills/skills",
     "context-engineering-kit": "context-engineering-kit/plugins",
     "personal-skills": "personal-skills",

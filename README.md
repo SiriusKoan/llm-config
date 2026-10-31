@@ -7,6 +7,7 @@ Collection of LLM resources, skills, and tools.
 Submodules, plus one directory of hand-written skills:
 
 - `academic-research-skills`
+- `academic-writing-skills`
 - `andrej-karpathy-skills`
 - `caveman`
 - `everything-claude-code`
