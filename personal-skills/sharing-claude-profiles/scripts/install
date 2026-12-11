@@ -1,0 +1,47 @@
+#!/bin/sh
+# Install the profile-sharing scripts into ~/.local/bin, create a launcher
+# `claude-<label>` for each account label given, then link every profile.
+# Usage: install [--dry-run] [<account-label> ...]
+#   e.g. install alice@example.com work@example.org
+set -eu
+
+here=$(cd "$(dirname "$0")" && pwd)
+bin="$HOME/.local/bin"
+dry=""
+if [ "${1:-}" = "--dry-run" ]; then dry="--dry-run"; shift; fi
+
+run() { if [ -n "$dry" ]; then echo "[dry-run] $*"; else "$@"; fi; }
+
+run mkdir -p "$bin" "$HOME/.claude"
+for s in claude-profile-share claude-profile-sync; do
+  if [ -e "$bin/$s" ] && ! cmp -s "$here/$s" "$bin/$s"; then
+    echo "note: $bin/$s differs from the skill copy; overwriting"
+  fi
+  run install -m 755 "$here/$s" "$bin/$s"
+done
+
+for label in "$@"; do
+  dir="$HOME/.claude-$label"
+  launcher="$bin/claude-$label"
+  run mkdir -p "$dir"
+  if [ -e "$launcher" ]; then
+    echo "keep existing launcher $launcher"
+    continue
+  fi
+  echo "create launcher $launcher"
+  [ -n "$dry" ] && continue
+  cat >"$launcher" <<EOF
+#!/bin/sh
+# Keep this path byte-identical forever: Claude Code hashes it for the Keychain lookup.
+export CLAUDE_CONFIG_DIR="\$HOME/.claude-$label"
+"\$HOME/.local/bin/claude-profile-sync" "\$CLAUDE_CONFIG_DIR"
+exec claude "\$@"
+EOF
+  chmod 755 "$launcher"
+done
+
+if [ -n "$dry" ]; then
+  python3 "$here/claude-profile-share" --dry-run
+else
+  "$bin/claude-profile-share"
+fi

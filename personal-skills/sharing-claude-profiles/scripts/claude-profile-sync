@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Merge the non-auth parts of every Claude profile's .claude.json into one
+target profile, so trusted folders, per-project permissions and MCP servers
+follow you across accounts. Called by the claude-<account> launchers.
+
+Shared keys: projects (trust, allowedTools, per-project MCP), mcpServers
+(user-scope MCP), githubRepoPaths. Everything else (oauthAccount, userID,
+account/org caches, onboarding, tips) stays per profile.
+
+Only the target file is written; other profiles pick up changes on their
+next launch. Usage: claude-profile-sync <CLAUDE_CONFIG_DIR>
+"""
+import json
+import os
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+TRUE_FLAGS = ["hasTrustDialogAccepted", "hasCompletedProjectOnboarding",
+              "hasClaudeMdExternalIncludesApproved",
+              "hasClaudeMdExternalIncludesWarningShown"]
+LIST_KEYS = ["allowedTools", "enabledMcpjsonServers", "disabledMcpjsonServers",
+             "mcpContextUris", "exampleFiles"]
+
+
+def load(p):
+    try:
+        return json.loads(p.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def union(a, b):
+    out = list(a or [])
+    out += [x for x in (b or []) if x not in out]
+    return out
+
+
+def merge_project(dst, src):
+    for k in TRUE_FLAGS:
+        if src.get(k) is True:
+            dst[k] = True
+    for k in LIST_KEYS:
+        if k in src:
+            merged = union(dst.get(k), src[k])
+            if merged != dst.get(k):
+                dst[k] = merged
+    if src.get("mcpServers"):
+        dst["mcpServers"] = {**src["mcpServers"], **dst.get("mcpServers", {})}
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    target_dir = Path(sys.argv[1].rstrip("/")).expanduser()
+    target = target_dir / ".claude.json"
+    cfg = load(target)
+    if cfg is None:  # brand-new or unreadable profile: let Claude create it
+        return
+
+    sources = [HOME / ".claude.json"] + [p / ".claude.json" for p in HOME.glob(".claude-*")
+                                         if p.is_dir()]
+    before = json.dumps(cfg, sort_keys=True)
+    projects = cfg.setdefault("projects", {})
+    mcp = cfg.setdefault("mcpServers", {})
+    repos = cfg.setdefault("githubRepoPaths", {})
+
+    for src_path in sources:
+        if src_path.resolve() == target.resolve():
+            continue
+        src = load(src_path)
+        if not src:
+            continue
+        for path, pcfg in (src.get("projects") or {}).items():
+            if path not in projects:
+                projects[path] = {k: v for k, v in pcfg.items()
+                                  if k in TRUE_FLAGS or k in LIST_KEYS
+                                  or k in ("mcpServers", "projectOnboardingSeenCount")}
+            else:
+                merge_project(projects[path], pcfg)
+        for name, server in (src.get("mcpServers") or {}).items():
+            mcp.setdefault(name, server)
+        for repo, paths in (src.get("githubRepoPaths") or {}).items():
+            merged = union(repos.get(repo), paths)
+            if merged != repos.get(repo):
+                repos[repo] = merged
+
+    if json.dumps(cfg, sort_keys=True) == before:
+        return
+    tmp = target.with_name(f".claude.json.sync-{os.getpid()}")
+    tmp.write_text(json.dumps(cfg, indent=2))
+    tmp.chmod(0o600)
+    tmp.replace(target)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:  # never block launching Claude
+        print(f"claude-profile-sync: {e}", file=sys.stderr)

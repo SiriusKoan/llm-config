@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""One-time (idempotent) migration: make every ~/.claude-<account> profile share
+non-auth state with ~/.claude via symlinks.
+
+Shared (symlinked to ~/.claude/<name>):
+  plugins/        installed plugins, marketplaces, plugin cache/data
+  hooks/          hook scripts
+  history.jsonl   prompt history (up-arrow / ctrl-r)
+  paste-cache/    pasted contents referenced by history.jsonl
+  agents/ commands/ output-styles/   user-level customisations
+
+  projects/ file-history/ tasks/ settings.json skills/   sessions data and config
+
+NOT shared (per account): .claude.json (holds oauthAccount; shareable keys are
+synced at launch by claude-profile-sync), Keychain credentials, policy-limits*,
+remote-settings*, daemon*, jobs/, sessions/, session-env/, cache/, telemetry/,
+stats-cache.json, chrome/.
+
+Originals are moved to ~/.claude-profile-backup/<timestamp>/<profile>/.
+Usage: claude-profile-share [--dry-run]
+"""
+import json
+import shutil
+import sys
+import time
+from pathlib import Path
+
+HOME = Path.home()
+MAIN = HOME / ".claude"
+DRY = "--dry-run" in sys.argv
+BACKUP = HOME / ".claude-profile-backup" / time.strftime("%Y%m%d-%H%M%S")
+SHARED = ["settings.json", "skills", "projects", "file-history", "tasks",
+          "plugins", "hooks", "history.jsonl", "paste-cache",
+          "agents", "commands", "output-styles"]
+DIRS_TO_CREATE = ["agents", "commands", "output-styles", "paste-cache",
+                  "projects", "file-history", "tasks", "plugins", "hooks"]
+
+
+def log(msg):
+    print(("[dry-run] " if DRY else "") + msg)
+
+
+def load_json(p, default):
+    try:
+        return json.loads(p.read_text())
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(p, data):
+    if DRY:
+        log(f"write {p}")
+        return
+    tmp = p.with_suffix(p.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2) + "\n")
+    tmp.replace(p)
+
+
+def rewrite_paths(obj, old, new):
+    if isinstance(obj, dict):
+        return {k: rewrite_paths(v, old, new) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [rewrite_paths(v, old, new) for v in obj]
+    if isinstance(obj, str) and obj.startswith(old):
+        return new + obj[len(old):]
+    return obj
+
+
+def copy_missing(src, dst):
+    """Copy entries of src dir into dst dir when dst lacks them."""
+    if not src.is_dir():
+        return
+    for item in src.iterdir():
+        target = dst / item.name
+        if target.exists() or target.is_symlink():
+            continue
+        log(f"copy {item} -> {target}")
+        if DRY:
+            continue
+        dst.mkdir(parents=True, exist_ok=True)
+        if item.is_dir() and not item.is_symlink():
+            shutil.copytree(item, target, symlinks=True)
+        else:
+            shutil.copy2(item, target, follow_symlinks=False)
+
+
+def merge_plugins(profile):
+    src = profile / "plugins"
+    dst = MAIN / "plugins"
+    old_prefix = str(src)
+    new_prefix = str(dst)
+
+    inst_dst = load_json(dst / "installed_plugins.json", {"version": 2, "plugins": {}})
+    inst_src = rewrite_paths(load_json(src / "installed_plugins.json", {"plugins": {}}),
+                             old_prefix, new_prefix)
+    changed = False
+    for name, entries in inst_src.get("plugins", {}).items():
+        if name not in inst_dst["plugins"]:
+            inst_dst["plugins"][name] = entries
+            changed = True
+            log(f"plugin {name} <- {profile.name}")
+    if changed:
+        write_json(dst / "installed_plugins.json", inst_dst)
+
+    mk_dst = load_json(dst / "known_marketplaces.json", {})
+    mk_src = rewrite_paths(load_json(src / "known_marketplaces.json", {}),
+                           old_prefix, new_prefix)
+    added = {k: v for k, v in mk_src.items() if k not in mk_dst}
+    if added:
+        mk_dst.update(added)
+        log(f"marketplaces {sorted(added)} <- {profile.name}")
+        write_json(dst / "known_marketplaces.json", mk_dst)
+
+    for sub in ["cache", "marketplaces", "data", "store", "synced"]:
+        if (src / sub).is_dir():
+            for child in (src / sub).iterdir():
+                if child.is_dir() and (dst / sub / child.name).is_dir():
+                    copy_missing(child, dst / sub / child.name)
+            copy_missing(src / sub, dst / sub)
+
+
+def merge_history(profiles):
+    seen, rows = set(), []
+    for f in [MAIN / "history.jsonl"] + [p / "history.jsonl" for p in profiles]:
+        if f.is_symlink() or not f.is_file():
+            continue
+        for line in f.read_text(errors="replace").splitlines():
+            line = line.strip()
+            if not line or line in seen:
+                continue
+            seen.add(line)
+            try:
+                ts = json.loads(line).get("timestamp", 0)
+            except ValueError:
+                continue
+            rows.append((ts, line))
+    rows.sort(key=lambda r: r[0])
+    log(f"history.jsonl: {len(rows)} merged entries")
+    if not DRY:
+        tmp = MAIN / "history.jsonl.tmp"
+        tmp.write_text("".join(l + "\n" for _, l in rows))
+        tmp.chmod(0o600)
+        tmp.replace(MAIN / "history.jsonl")
+
+
+def main():
+    profiles = sorted(p for p in HOME.glob(".claude-*")
+                      if p.is_dir() and not p.is_symlink()
+                      and p.name != ".claude-profile-backup")
+    if not profiles:
+        print("no profiles found")
+        return
+
+    for d in DIRS_TO_CREATE:
+        if not (MAIN / d).exists():
+            log(f"mkdir {MAIN / d}")
+            if not DRY:
+                (MAIN / d).mkdir(parents=True)
+
+    pending = [p for p in profiles if not (p / "history.jsonl").is_symlink()]
+    if pending:
+        merge_history(pending)
+
+    for profile in profiles:
+        print(f"== {profile.name}")
+        if (profile / "plugins").is_dir() and not (profile / "plugins").is_symlink():
+            merge_plugins(profile)
+        if (profile / "paste-cache").is_dir() and not (profile / "paste-cache").is_symlink():
+            copy_missing(profile / "paste-cache", MAIN / "paste-cache")
+
+        for name in SHARED:
+            link, target = profile / name, MAIN / name
+            if link.is_symlink() and link.resolve() == target.resolve():
+                continue
+            if not (target.exists() or target.is_symlink()):
+                log(f"skip {name}: {target} missing")
+                continue
+            if link.exists() or link.is_symlink():
+                bak = BACKUP / profile.name / name
+                log(f"backup {link} -> {bak}")
+                if not DRY:
+                    bak.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.move(str(link), str(bak))
+            log(f"link {link} -> {target}")
+            if not DRY:
+                link.symlink_to(target)
+
+
+if __name__ == "__main__":
+    main()
