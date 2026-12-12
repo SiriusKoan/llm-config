@@ -1,14 +1,6 @@
-[submodule "superpowers"]
-	path = superpowers
-	url = https://github.com/obra/superpowers.git
-	shallow = true
 [submodule "academic-research-skills"]
 	path = academic-research-skills
 	url = https://github.com/Imbad0202/academic-research-skills.git
-	shallow = true
-[submodule "everything-claude-code"]
-	path = everything-claude-code
-	url = https://github.com/affaan-m/everything-claude-code.git
 	shallow = true
 [submodule "caveman"]
 	path = caveman
@@ -21,10 +13,6 @@
 [submodule "mattpocock-skills"]
 	path = mattpocock-skills
 	url = https://github.com/mattpocock/skills.git
-	shallow = true
-[submodule "context-engineering-kit"]
-	path = context-engineering-kit
-	url = https://github.com/NeoLabHQ/context-engineering-kit.git
 	shallow = true
 [submodule "i-have-adhd"]
 	path = i-have-adhd
